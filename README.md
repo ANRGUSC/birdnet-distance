@@ -164,45 +164,44 @@ Scripts 01 and 04 in the distance folder then perform hardware-guided acquisitio
 
 ## Table 4: BirdNET recognition
 
-### Generate the saved summaries
+### Recalculate the study results
 
-From `data/Birdsongs Sampling with Normalized Songs`:
+The included BirdNET CSV files contain predictions from our experiment. To evaluate those predictions, run the following command from `data/Birdsongs Sampling with Normalized Songs`:
 
 ```powershell
 python .\06_evaluate_birdnet_results.py
 ```
 
-Inputs are `BirdNET_Results/01_raw/<experiment>/BirdNET_CombinedTable.csv` and `bird_active_call_ranges.csv`. Script 06 creates 560 recording rows, 2240 active-window rows, and `BirdNET_Results/03_report_tables/summary_by_distance.csv`. In the fresh-clone test, all five generated CSVs matched their committed counterparts byte-for-byte.
+Required inputs:
+- `BirdNET_Results/01_raw/<experiment>/BirdNET_CombinedTable.csv`
+- `bird_active_call_ranges.csv`
 
-Script 05 is the preceding audio-dependent inference step. It uses E1 no metadata, E2 week 27, E3 Los Angeles coordinates, and E4 both; `top_n=20`, requested `min_conf=0.01`, eight threads, and batch size one.
+The script generates evaluation CSVs, including:
 
-### Exact Table 4 calculation
+`BirdNET_Results/03_report_tables/summary_by_distance.csv`
 
-For every experiment/distance row in `summary_by_distance.csv`:
+For each experiment and distance, this summary contains:
+- `recording_count`: number of evaluated recordings.
+- `mean_top1_accuracy`: accuracy using mean aggregation.
+- `max_top1_accuracy`: accuracy using maximum aggregation.
 
-- Mean-aggregation correct count = `round(mean_top1_accuracy × recording_count)`.
-- Maximum-aggregation correct count = `round(max_top1_accuracy × recording_count)`.
-- Percentage = `100 × correct count / recording_count`.
-- Map 1, 4, 8, 12, 24, 36, and 48 ft to the manuscript labels 0.3, 1.2, 2.4, 3.7, 7.3, 11.0, and 14.6 m.
+To obtain the values displayed in Table 4:
+- Correct count = accuracy × `recording_count`, rounded to the nearest integer.
+- Percentage = accuracy × 100.
 
-The existing script does not format these values as the manuscript table. This PowerShell calculation uses the saved script output without creating another script:
+The study distances of 1, 4, 8, 12, 24, 36, and 48 ft correspond to the displayed labels of 0.3, 1.2, 2.4, 3.7, 7.3, 11.0, and 14.6 m.
 
-```powershell
-$t = Import-Csv ".\BirdNET_Results\03_report_tables\summary_by_distance.csv"
-$t | ForEach-Object {
-  [pscustomobject]@{
-    experiment = $_.experiment
-    distance = $_.distance
-    n = [int]$_.recording_count
-    mean_correct = [math]::Round(([double]$_.mean_top1_accuracy * [int]$_.recording_count), 0)
-    maximum_correct = [math]::Round(([double]$_.max_top1_accuracy * [int]$_.recording_count), 0)
-  }
-} | Format-Table -AutoSize
-```
+### Analyzing other recordings
 
-### Table 4 manuscript comparison
+To evaluate your own recordings, first follow the recording-preparation instructions and run `05_run_birdnet_experiments.py` to generate BirdNET predictions. Then run script 06 with the corresponding annotations and settings.
 
-All 56 recognition cells were checked: seven distances × four experiments × two aggregation rules. Calculated counts matched every manuscript entry.
+The study used four metadata configurations: E1, no metadata; E2, week 27; E3, Los Angeles coordinates; and E4, both location and week 27.
+
+Different recordings, annotations, or settings will produce different results.
+
+### Study results
+
+The tables below show the results reported in the manuscript. These values can be recalculated from the included study CSV files; they are not expected results for other recordings.
 
 Mean aggregation:
 
@@ -250,38 +249,77 @@ python .\08_find_snr_reliability_threshold.py
 
 In the fresh-clone test, it regenerated seven plots and four CSVs byte-for-byte. It confirmed 128 finite scores and 112 recordings meeting the 3 dB criterion. Script 08 does **not** create Table 5.
 
-### Exact manual Table 5 calculation
+## Table 5: Heuristic screening and descriptive spectral statistics
 
-No existing script or saved summary performs the exact Table 5 distance aggregation. Reproduce it from `Acoustic_Results/acoustic_by_recording.csv` as follows:
+Table 5 summarizes acoustic measurements for recordings selected using a heuristic screening score. This score is stored as `environment_adjusted_snr_db` in the CSV files; it is not a calibrated measurement of received acoustic SNR.
 
-1. Keep rows with `status == "OK"`.
-2. Within each distance, count finite numeric values of `environment_adjusted_snr_db` (“Finite score”).
-3. Select rows whose finite score is ≥3.0 dB and count them (“Score ≥3 dB”).
-4. Within that selected subset, calculate the median of `frequency_distortion_index_db` and the median of `usable_high_edge_change_hz`.
-5. Round FDI to two decimal places and upper-edge change to the nearest whole hertz. None of the reported values is a rounding tie.
-6. Convert the distance labels to the manuscript's meter labels listed above.
+The score combines digital mean-square estimates from source and recorder audio, with the source contribution held fixed across distances. The ≥3 dB criterion selects a subset for descriptive acoustic statistics. It does not apply to Table 4, which evaluates all 20 recordings at each distance.
 
-The calculation can be performed interactively—without adding a script—by running this command from the distance-experiment folder:
+### Recalculate the study results
+
+The included file `Acoustic_Results/acoustic_by_recording.csv` contains the study's recording-level acoustic measurements.
+
+To calculate the Table 5 values from this CSV:
+
+1. Keep rows with `status` equal to `OK`.
+2. Group the rows by distance.
+3. Count the finite values of `environment_adjusted_snr_db` for the “Finite score” column. Exclude missing values and positive or negative infinity.
+4. Select recordings with a finite score ≥3.0 dB and count them for the “Score ≥3 dB” column.
+5. For those selected recordings, calculate:
+   - The median of `frequency_distortion_index_db`.
+   - The median of `usable_high_edge_change_hz`.
+6. Display FDI to two decimal places and upper-edge change to the nearest whole hertz.
+
+The study distances of 1, 4, 8, 12, 24, 36, and 48 ft correspond to the displayed labels of 0.3, 1.2, 2.4, 3.7, 7.3, 11.0, and 14.6 m.
+
+These final grouping and median calculations are performed separately; the existing scripts do not directly generate the formatted Table 5.
+
+### Review the screening thresholds
+
+From `data/Birdsongs Sampling with Normalized Songs`, run:
 
 ```powershell
-python -c "import pandas as pd, numpy as np; d=pd.read_csv(r'Acoustic_Results/acoustic_by_recording.csv'); d=d[d.status.eq('OK')]; rows=[]; order=['1ft','4ft','8ft','12ft','24ft','36ft','48ft']; [(lambda g,dist: rows.append({'distance':dist,'finite':int(np.isfinite(g.environment_adjusted_snr_db).sum()),'score_ge_3_dB':int(g.environment_adjusted_snr_db.ge(3).sum()),'median_FDI_dB':round(g.loc[g.environment_adjusted_snr_db.ge(3),'frequency_distortion_index_db'].median(),2),'median_upper_edge_change_Hz':round(g.loc[g.environment_adjusted_snr_db.ge(3),'usable_high_edge_change_hz'].median())}))(d[d.distance.eq(x)],x) for x in order]; print(pd.DataFrame(rows).to_string(index=False))"
+python .\08_find_snr_reliability_threshold.py
 ```
 
-### Table 5 manuscript comparison
+This script reads `Acoustic_Results/acoustic_by_recording.csv` and compares candidate thresholds of 0, 3, 6, and 10 dB. It generates threshold-comparison CSVs and diagnostic plots; it does not generate Table 5.
 
-The procedure above was run against the committed recording-level CSV. All 28 reported measurements—four columns at seven distances—matched the manuscript after its stated rounding. The seven distance labels also matched.
+### Analyzing other recordings
 
-| Distance (m) | Finite score | Score ≥3 dB | Median FDI (dB) | Median upper-edge change (Hz) | Check |
-|---:|---:|---:|---:|---:|---|
-| 0.3 | 20 | 20 | 0.00 | 0 | Match |
-| 1.2 | 20 | 20 | 5.35 | -109 | Match |
-| 2.4 | 20 | 20 | 6.71 | -360 | Match |
-| 3.7 | 20 | 19 | 5.50 | -279 | Match |
-| 7.3 | 20 | 19 | 4.45 | -197 | Match |
-| 11.0 | 19 | 13 | 4.59 | -117 | Match |
-| 14.6 | 9 | 1 | 10.47 | 285 | Match |
+To generate acoustic measurements for your own recordings, follow the preparation instructions and run:
 
-The final row describes only one selected recording and should not be interpreted as a stable population summary.
+```powershell
+python .\09_analyze_acoustic_metrics_environment_snr_threshold3.py
+```
+
+Run this command from `data/Birdsongs Sampling with Normalized Songs`.
+
+Required inputs:
+- `Birdsongs Recordings/`
+- `bird_active_call_ranges.csv`
+- `bird_frequency_ranges.csv`
+- Environment-reference audio at the path configured in the script:
+  `../Original Audio/Filtered_With_Harmonics/Normalized_Audio_for_Environment_SNR/`
+
+The script generates `Acoustic_Results/acoustic_by_recording.csv`. Apply the calculation steps above to summarize the new measurements by distance.
+
+The public repository includes the study's measurement CSV but omits the required WAV inputs. Different recordings and settings will produce different results.
+
+### Study results
+
+The table below reports the manuscript results, which can be recalculated from the included study CSV.
+
+| Distance (m) | Finite score | Score ≥3 dB | Median FDI (dB) | Median upper-edge change (Hz) |
+|---:|---:|---:|---:|---:|
+| 0.3 | 20 | 20 | 0.00 | 0 |
+| 1.2 | 20 | 20 | 5.35 | -109 |
+| 2.4 | 20 | 20 | 6.71 | -360 |
+| 3.7 | 20 | 19 | 5.50 | -279 |
+| 7.3 | 20 | 19 | 4.45 | -197 |
+| 11.0 | 19 | 13 | 4.59 | -117 |
+| 14.6 | 9 | 1 | 10.47 | 285 |
+
+The 14.6-m row contains only one selected recording, so its values describe that recording rather than a typical result across species.
 
 ## Applying the workflow to another dataset
 
