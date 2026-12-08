@@ -227,28 +227,6 @@ Maximum aggregation:
 | 11.0 | 17/20 | 17/20 | 18/20 | 18/20 |
 | 14.6 | 15/20 | 15/20 | 18/20 | 18/20 |
 
-## Table 5: heuristic screening and descriptive spectral statistics
-
-The manuscript calls `environment_adjusted_snr_db` a **heuristic screening score**, denoted `H_env`, rather than a calibrated acoustic SNR. The source plot and existing code retain the older SNR-oriented field names. The score combines digital mean-square estimates from normalized source audio and recorder audio, adds the source term at unity gain, and holds that term fixed across distance. Because the source and recorder values use different digital scales, interpreting the source contribution as acoustic power at the microphone would require calibration of the speaker, propagation path, microphone, and recording gain. The ≥3 dB rule therefore selects a subset for descriptive statistics; it is not a physical received-SNR threshold. Recognition results use all 20 recordings at each distance.
-
-### Generate the recording-level input and threshold audit
-
-Audio-dependent script 09 generates `Acoustic_Results/acoustic_by_recording.csv`:
-
-```powershell
-python .\09_analyze_acoustic_metrics_environment_snr_threshold3.py
-```
-
-It requires `Birdsongs Recordings/`, `bird_active_call_ranges.csv`, `bird_frequency_ranges.csv`, and the environment-reference audio configured at `../Original Audio/Filtered_With_Harmonics/Normalized_Audio_for_Environment_SNR/`. The public clone includes the resulting 140-row CSV but not those WAV inputs.
-
-Script 08 audits candidate screening thresholds of 0, 3, 6, and 10 dB:
-
-```powershell
-python .\08_find_snr_reliability_threshold.py
-```
-
-In the fresh-clone test, it regenerated seven plots and four CSVs byte-for-byte. It confirmed 128 finite scores and 112 recordings meeting the 3 dB criterion. Script 08 does **not** create Table 5.
-
 ## Table 5: Heuristic screening and descriptive spectral statistics
 
 Table 5 summarizes acoustic measurements for recordings selected using a heuristic screening score. This score is stored as `environment_adjusted_snr_db` in the CSV files; it is not a calibrated measurement of received acoustic SNR.
